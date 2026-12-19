@@ -1,0 +1,9 @@
+# Local equipment data and downloads
+stride-diagnostics*.txt
+*Zone.Identifier
+*.log
+*.zip
+.env
+.env.*
+.DS_Store
+Thumbs.db
