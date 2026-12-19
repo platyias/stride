@@ -2,7 +2,7 @@
 
 A single-file Web Bluetooth console for the **NordicTrack T Series 5**. Plan intervals by pace, follow live treadmill readings, pair a Bluetooth heart rate sensor and adjust speed and incline from a phone, tablet or computer.
 
-**V12 · Community release** · [Credits and license](NOTICE.md) · [Publish your own copy](PUBLISH.md)
+**V14 · Local test preview** · [Credits and license](NOTICE.md) · [Publish your own copy](PUBLISH.md)
 
 ## Before using Stride
 
@@ -37,13 +37,17 @@ Create, save, import or export a plan under **Workouts**. The visual editor take
 
 Apply text edits before saving. Speed and incline carry forward until changed. Rehearse offline first. A plan can exceed live limits even if it is valid in the editor. Higher limits are optional and can be remembered in **Settings → Preferences**.
 
-**Load on Run** previews the plan. **Start workout** enables automatic adjustments. **Return to manual** cancels automation. Speed changes by 0.1 mph per tap or 0.5 mph per double tap. Incline changes by 0.5 percentage points. An override lasts until the plan next changes that setting. Wait for measured feedback between changes.
+**Load on Run** previews the plan. **Start workout** enables automatic adjustments. **Return to manual** cancels automation. Single taps change speed by 0.1 mph or incline by 0.5 percentage points. Two taps within 350 ms default to 1 mph or 1 percentage point. Customize each under **Settings → Running controls**. The defaults can exceed the initial caps. An out-of-range double tap sends nothing.
+
+During a workout, adjust one setting at a time using Stride or the physical console. Wait until the previous adjustment is confirmed. Stride infers console changes from three steady readings and holds that setting until its next planned change. The clock continues. Simultaneous changes, changes outside limits, unstable readings or conflicts with a sent command can cancel automation.
 
 The chart shows planned speed in green, reported speed in blue and planned incline in gold. Reported speed can lead physical belt motion. Pace and distance are estimates.
 
 ## Scope and limitations
 
-The direct workout transitions tested on one T Series 5 are 1 ↔ 2 mph at 0% incline and 0 ↔ 3% incline at 1 mph. Other transitions use smaller verified steps, which can consume much of a short interval. Extended diagnostic targets do not enable larger automatic jumps. Higher running speeds, other machines and other firmware remain unverified.
+V14 sends one direct request per changed setting in every interval, within the configured caps. When both change, speed decreases or incline reductions come before increases. Stride verifies two matching readings and waits for steady telemetry before sending the next target. Verification can continue into the next interval. Short intervals may finish before both targets are reached.
+
+On one T Series 5, automatic tests covered 1 ↔ 2 and 1 ↔ 2.5 mph on flat, and 0 ↔ 3% and 0 ↔ 4% at 1 mph. Larger changes, other combinations, machines and firmware remain unverified. Review the entire plan before starting.
 
 A lost connection, stale telemetry or unexpected readings can cancel automation. Check the console before reconnecting. Settings includes advanced tests that can move the equipment. Keep the belt unoccupied during diagnostic tests.
 
