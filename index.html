@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-Stride V12 · SPDX-License-Identifier: GPL-3.0-only · No warranty.
+Stride V14 preview · SPDX-License-Identifier: GPL-3.0-only · No warranty.
 Modified December 18–19, 2026. Reworked UI, BLE sessions, telemetry and workouts.
+Modified December 19, 2026. Console overrides, initial targets and double taps.
+Modified December 19, 2026. Direct workout targets across all intervals.
 Original controller by Valera Lavrov (neverlva), https://github.com/neverlva/neverlva.github.io
 T Series 5 protocol data adapted from Roberto Viola and QZ contributors, https://github.com/cagnulein/qdomyos-zwift
 See Settings > About Stride for credits and the complete distribution license.
@@ -236,7 +238,11 @@ body{padding-bottom:0}
 <section>
 <h2>Running controls</h2>
 <p>Use the console to start and stop. Adjustments require three steady moving readings. Wait for feedback between changes.</p>
-<p>During a workout, each setting you adjust stays in effect until its next planned change. Speed adjusts by 0.1 mph per tap or 0.5 mph for two taps within 350 ms. Incline adjusts by 0.5 percentage points. Out-of-range changes are rejected.</p>
+<p>Tap once for 0.1 mph or 0.5% incline. Tap twice within 350 ms for the amounts below. Changes outside limits are rejected.</p>
+<div class="buttons"><label>Double tap · mph<select id="speedDouble"></select></label>
+<label>Double tap · incline %<select id="gradeDouble"></select></label></div>
+<p>During workouts, adjust one setting at a time in the app or on the console. Wait for steady readings between changes. Each adjustment holds until the plan next changes that setting. Conflicting changes during transmission or verification can end the workout.</p>
+<p>Workouts send the full target for each change, one setting at a time. Check your plan and caps before starting. Large changes and new combinations are experimental.</p>
 <label class="consent"><input type="checkbox" id="awake" checked> Keep screen awake while this page is visible</label>
 <p id="wakeHelp"></p>
 </section>
@@ -245,13 +251,13 @@ body{padding-bottom:0}
 <p>Higher limits reset to 1.5 mph and 1.5% on reload unless you choose to remember them. Stay within your treadmill’s range.</p>
 <div class="buttons"><label>Speed cap · mph<select id="speedCap"><option>1.1</option><option>1.2</option><option>1.3</option><option>1.4</option><option selected>1.5</option></select></label>
 <label>Incline cap · %<select id="gradeCap"><option>0</option><option>0.5</option><option>1</option><option selected>1.5</option></select></label></div>
-<p>Workouts use a single request for 1 ↔ 2 mph at 0% incline and 0 ↔ 3% at 1 mph. Other transitions use smaller steps. Reported speed may lead belt motion.</p>
+<p>Each workout target requires two matching readings. Reported speed may lead belt motion.</p>
 <label class="consent"><input id="remember" type="checkbox" autocomplete="off"> Remember higher limits on this browser</label>
 <label>Display theme<select id="theme"><option>Light</option><option>Dark</option></select></label>
 <h2>Recent live sessions</h2><p>Estimated from consecutive moving readings. Gaps over three seconds are excluded. Up to 30 sessions stored locally.</p>
 <div id="history"></div>
 </details>
-<details id="about"><summary>About Stride · V12</summary>
+<details id="about"><summary>About Stride · V14 preview</summary>
 <p>Independent controller for the NordicTrack T Series 5. No affiliation with NordicTrack or iFIT. Supplied without warranty.</p>
 <p>Based on <a href="https://github.com/neverlva/neverlva.github.io" target="_blank" rel="noopener noreferrer">Valera Lavrov’s original controller (neverlva)</a>, originally under LGPL 2.1. T Series 5 protocol data adapted from <a href="https://github.com/cagnulein/qdomyos-zwift" target="_blank" rel="noopener noreferrer">QZ by Roberto Viola and contributors</a>.</p>
 <p>Modified December 18–19, 2026. New interface, Bluetooth session handling, workout automation and telemetry. Stride is distributed under GNU GPL version 3 using the option in section 3 of LGPL 2.1 for the original controller material.</p>
@@ -935,7 +941,7 @@ Public License instead of this License.  But first, please read
 <p>One request changes speed or incline. Stay at the console with the belt unoccupied. Use physical Stop if the response is unexpected. No automatic return or retry.</p>
 <p>Start at 1 mph and 0% in Live mode. Return to baseline between tests. Wait for motion to settle before each change. Set the corresponding limit in Preferences first.</p>
 <label>Target pair<select id="rangeTest"><option value="base">Baseline · 2 mph or 3%</option><option value="next">Extended · 2.5 mph or 4%</option></select></label>
-<p>Extended targets are for individual checks only. They are never sent as large jumps during a workout.</p>
+<p>These preset pairs apply only to individual diagnostic tests.</p>
 <div class="readout"><strong id="observed">No readings</strong><p id="why"></p></div>
 <label class="consent"><input type="checkbox" id="armed" autocomplete="off" disabled> Belt unoccupied and stable. Enable one change.</label>
 <div class="buttons" id="targets">
@@ -1127,7 +1133,7 @@ function mark(i,msg,kind=''){
  rows[i].lastChild.textContent=msg;rows[i].className='row '+kind;
 }
 function hint(msg){$('hint').textContent=msg}
-const header=['Stride preview v12',navigator.userAgent,'Origin scheme '+location.protocol+' • secure context '+isSecureContext,'Expected service '+service,'TX '+tx+' / RX '+rx].join('\n');
+const header=['Stride preview v14',navigator.userAgent,'Origin scheme '+location.protocol+' • secure context '+isSecureContext,'Expected service '+service,'TX '+tx+' / RX '+rx].join('\n');
 // Wire data from QZ's nordictrack_tseries5_treadmill init and noOp branches.
 // https://github.com/cagnulein/qdomyos-zwift/blob/master/src/devices/proformtreadmill/proformtreadmill.cpp
 const setupFrames=[
@@ -1185,7 +1191,7 @@ function eligible(s,direct=false){
 }
 function targetFor(a,index,n=1){
  const speed=index<2,delta=index%2?1:-1;
- const value=speed?Math.round(a.speed/1.609344*10)+delta*n:Math.round(a.grade*2)+delta;
+ const value=speed?Math.round(a.speed/1.609344*10)+delta*n:Math.round(a.grade*2)+delta*n;
  if(speed?(value<10||value>Math.min(100,Number($('speedCap').value)*10)):(value<0||value>Math.min(20,Number($('gradeCap').value)*2)))return null;
  const target=speed?Math.floor(value*16.09344):value*50;
  if(speed&&Math.abs(target-a.speed*100)>n*16.09344+3)return null;
@@ -1227,7 +1233,7 @@ function resolveAction(s,msg,block=false,confirmed=false){
   }else if(block||!r.manual)endWorkout(s,msg);
  }
 }
-// Only the four transitions verified on this T Series 5 are eligible for direct workout writes.
+// Presets for individual diagnostic tests only.
 const verified=[
  {key:'speed',from:1,to:2},{key:'speed',from:2,to:1},
  {key:'grade',from:0,to:3},{key:'grade',from:3,to:0}
@@ -1296,7 +1302,7 @@ function reportTest(r,msg){
   (r.at==null?'':' · ACK '+sec(r.at-r.sentAt))+
   (r.first==null?'':' · first match '+sec(r.first-r.sentAt))+
   ' · result '+sec(performance.now()-r.sentAt);
- const summary=(r.program?'Workout step '+(r.program.index+1)+' · ':'Diagnostic · ')+r.label+' · '+msg+time;
+ const summary=(r.program?'Workout step '+(r.step+1)+' · ':'Diagnostic · ')+r.label+' · '+msg+time;
  if(r.direct)$('outcome').textContent=summary;
  testResults.push(new Date().toISOString()+' '+summary+'\n'+r.readings.join('\n'));
  record(summary);
@@ -1335,7 +1341,7 @@ function refreshControls(s){
  $('setupLink').textContent=s?'Settings':'Connect';
 
  $('gate').textContent=s?.blocked?'Locked after an unconfirmed adjustment.':
-  ready&&s?.work?'Manual settings hold until their next planned change':ready?'Tap 0.1 mph · Double tap 0.5 mph':
+  ready&&s?.work?'Manual settings hold until their next planned change':ready?'Double tap '+$('speedDouble').value+' mph / '+$('gradeDouble').value+'%':
   s?.phase==='Waiting for console'?'Open Settings to confirm belt movement':
   s?.phase==='Setup'?'Setting up · '+(s.packet||1)+' of '+setupFrames.length:
   s?.sample?.speed===0?'If physical Start fails, disconnect before starting.':
@@ -1349,21 +1355,17 @@ stepButtons.forEach((button,i)=>button.onclick=()=>{
  if(prev&&(!sameBase(s,prev)||performance.now()-prev.started>350)){
   resolveAction(s,'Tap expired. Nothing sent.');refreshControls(s);return;
  }
- const r=targetFor(s.sample,i,prev?5:1);
+ const units=i<2?10:2;
+ const amount=Number($(i<2?'speedDouble':'gradeDouble').value);
+ const r=targetFor(s.sample,i,prev?Math.round(amount*units):1);
  if(!r){
   if(prev)resolveAction(s,'Double tap outside limits. Nothing sent.');
   refreshControls(s);return;
  }
  const now=performance.now();
  const next=s.action={...r,index:i,started:now,state:'tap',expires:now+800,manual:true,program:s.work};
- if(s.work){
-  // Compare only this channel. A grade-only interval must not reset speed.
-  const column=r.key==='speed'?1:2;
-  let until=s.work.index+1;
-  while(until<guided.list.length&&guided.list[until][column]===guided.list[s.work.index][column])until++;
-  next.until=until;
- }
- if(i<2&&!prev){
+ if(s.work)next.until=nextPlanChange(s.work.index,r.key);
+ if(!prev){
   setTimeout(()=>{
    if(session!==s||s.action!==next)return;
    refreshControls(s);
@@ -1540,7 +1542,7 @@ $('save').onclick=()=>{
  if(session)record('Snapshot '+stats(session));
  render();
  const url=URL.createObjectURL(new Blob([$('log').textContent],{type:'text/plain'}));
- const a=document.createElement('a');a.href=url;a.download='stride-diagnostics-v12.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ const a=document.createElement('a');a.href=url;a.download='stride-diagnostics-v14.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };
 $('testSave').onclick=()=>$('save').click();
 function resetChecks(){
@@ -1870,6 +1872,13 @@ function saveSession(s){
  storeLocal('history',sessions);displayHistory();
 }
 displayHistory();
+for(const [id,units,max] of [['speedDouble',10,10],['gradeDouble',2,4]]){
+ const field=$(id);
+ for(let n=1;n<=max;n++)field.add(new Option(String(n/units),String(n/units)));
+ const saved=readStore(id,'1');
+ field.value=[...field.options].some(o=>o.value===saved)?saved:'1';
+ field.onchange=()=>storeLocal(id,field.value);
+}
 for(const id of ['speedCap','gradeCap']){
  for(let i=2;i<=10;i+=0.5)$(id).add(new Option(String(i),String(i)));
 }
@@ -1944,6 +1953,43 @@ function stepAt(seconds){
  while(index+1<guided.list.length&&seconds>=end)end+=guided.list[++index][0];
  return {index,end};
 }
+function nextPlanChange(index,key){
+ const column=key==='speed'?1:2;
+ let next=index+1;
+ while(next<guided.list.length&&guided.list[next][column]===guided.list[index][column])next++;
+ return next;
+}
+// Telemetry reports settings, not button events. Only infer one bounded, steady change.
+function checkConsole(s,index,now){
+ const w=s.work,a=s.sample;
+ if(!w.expected||['writing','waiting'].includes(s.action?.state))return;
+ const changed=['speed','grade'].filter(k=>Math.abs(a[k]-w.expected[k])>.021);
+ if(!changed.length&&!w.pending)return;
+ const key=changed[0];
+ const mph=Math.round(a.speed/1.609344*10)/10;
+ if(changed.length>1||now-w.pending?.at>10000||
+    (key&&w.pending&&key!==w.pending.key)||
+    (key==='speed'&&(mph<1||mph>Number($('speedCap').value)))||
+    (key==='grade'&&(a.grade<0||a.grade>Number($('gradeCap').value)))){
+  endWorkout(s,'Unexpected console change');return;
+ }
+ if(!w.pending){
+  w.pending={key,at:now,until:nextPlanChange(index,key)};
+  // No control frame has been sent. Discard any request based on the old settings.
+  s.action=null;
+  note('Console change · waiting for steady readings');
+ }
+ if(!eligible(s))return;
+ if(key){
+  if(key==='speed'?Math.abs(a.speed-mph*1.609344)>.021:!Number.isInteger(a.grade*2)){
+   endWorkout(s,'Unexpected console setting');return;
+  }
+  if(index<w.pending.until)w.hold[key]=w.pending.until;
+  note('Console '+(key==='speed'?'speed':'incline')+' accepted');
+ }
+ w.expected=a;
+ delete w.pending;
+}
 function syncWorkout(s){
  const w=s?.work;
  if(!w)return;
@@ -1959,8 +2005,15 @@ function syncWorkout(s){
  const seconds=(now-w.start)/1000;
  if(seconds>=guided.total)return endWorkout(s,'Workout complete');
  const {index,end}=stepAt(seconds);
+ checkConsole(s,index,now);
+ if(!s.work)return;
  if(index!==w.index){
-  if((s.action&&!s.action.manual)||index>w.index+1)return endWorkout(s,'Transition incomplete');
+  if(index>w.index+1)return endWorkout(s,'Transition incomplete');
+  // Drop obsolete unsent targets. A sent request still owns verification across the boundary.
+  if(s.action?.state==='queued'&&!s.action.manual){
+   record('Expired before transmission · '+s.action.label);
+   s.action=null;
+  }
   w.index=index;
   for(const key of ['speed','grade']){
    if(w.hold[key]<=index){delete w.hold[key];record('Resuming planned '+key)}
@@ -1970,9 +2023,7 @@ function syncWorkout(s){
    resolveAction(s,'New planned target. Nothing sent.');
   record('Workout step '+(index+1)+' · '+guided.list[index].join(' / '));
  }
- if(s.action)return;
- if(w.expected&&(Math.abs(a.speed-w.expected.speed)>.021||Math.abs(a.grade-w.expected.grade)>.021))
-  return endWorkout(s,'Console change detected');
+ if(s.action||w.pending)return;
  if(!eligible(s)){
   if(now-w.start>10000&&!w.expected)endWorkout(s,'No steady motion detected');
   return;
@@ -1985,14 +2036,13 @@ function syncWorkout(s){
  // Never begin a write that would be queued past this interval.
  if(end-seconds<3)return;
  const changeSpeed=speedDiff<0||(speedDiff>0&&gradeDiff>=0);
- const direction=changeSpeed?(speedDiff<0?0:1):(gradeDiff<0?2:3);
  const key=changeSpeed?'speed':'grade';
- const goal=changeSpeed?Math.round(mph*10)/10:grade;
- const pair=verified.find(c=>c.key===key&&c.to===goal&&matchesBase(a,c));
- const r=pair?singleTarget(a,pair):targetFor(a,direction,changeSpeed?Math.min(5,Math.abs(speedDiff)):1);
- if(!r)return endWorkout(s,'Target unavailable within limits');
- s.action={...r,program:w,state:'queued',after:s.samples,expires:Math.min(now+2800,w.start+end*1000)};
- note('Step '+(index+1)+(pair?' · direct · ':' · ')+r.label);
+ const from=changeSpeed?Math.round(a.speed/1.609344*10)/10:a.grade;
+ const to=changeSpeed?Math.round(mph*10)/10:grade;
+ const r=singleTarget(a,{key,from,to});
+ // One full target per channel. sameBase checks caps and fresh telemetry again before writing.
+ s.action={...r,program:w,step:index,state:'queued',after:s.samples,expires:Math.min(now+3200,w.start+end*1000)};
+ note('Step '+(index+1)+' · direct · '+r.label);
 }
 $('startWorkout').onclick=()=>{
  const s=session;

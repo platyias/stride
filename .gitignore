@@ -1,4 +1,5 @@
 # Local equipment data and downloads
+/reports/
 stride-diagnostics*.txt
 *Zone.Identifier
 *.log

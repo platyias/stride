@@ -1,4 +1,4 @@
-# Stride V12 credits and licensing
+# Stride V14 preview credits and licensing
 
 Stride is an independent, modified treadmill controller. It has no affiliation with or endorsement from NordicTrack, iFIT, or the upstream projects.
 
@@ -15,5 +15,9 @@ Thank you to **Roberto Viola (cagnulein) and the QZ contributors**. The [QZ / qd
 This distribution uses the [GNU General Public License version 3](LICENSE) (SPDX `GPL-3.0-only`). For material derived from the LGPL 2.1 controller, this copy uses the option in section 3 of that license to apply GPL version 3. The original project retains its own license.
 
 Modified December 18–19, 2026. Stride replaces the original interface and control implementation with a landscape dashboard, a T Series 5 connection sequence, response verification, workout editing and automation, manual overrides, heart rate support, local storage and diagnostic tools. It omits the original analytics, donation links and remote start and stop commands.
+
+Modified December 19, 2026. Added inferred console overrides, configurable double taps and optional extended first-interval transitions.
+
+Modified December 19, 2026. V14 uses direct targets throughout workouts and continues verification across interval boundaries.
 
 The complete, editable source and running application are both in [index.html](index.html). There is no build step. Keep the credits, license and modification notices with redistributed copies. Mark subsequent modifications and their dates. Provided without warranty, as detailed in the license.
