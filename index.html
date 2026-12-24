@@ -1,9 +1,11 @@
 <!doctype html>
 <!--
-Stride V14 preview · SPDX-License-Identifier: GPL-3.0-only · No warranty.
+Stride V16 preview · SPDX-License-Identifier: GPL-3.0-only · No warranty.
 Modified December 18–19, 2026. Reworked UI, BLE sessions, telemetry and workouts.
 Modified December 19, 2026. Console overrides, initial targets and double taps.
 Modified December 19, 2026. Direct workout targets across all intervals.
+Modified December 24, 2026. Sliders, configurable taps, live charts and workout elapsed time.
+Modified December 24, 2026. Blue incline controls, dark Settings contrast and workout interruption details.
 Original controller by Valera Lavrov (neverlva), https://github.com/neverlva/neverlva.github.io
 T Series 5 protocol data adapted from Roberto Viola and QZ contributors, https://github.com/cagnulein/qdomyos-zwift
 See Settings > About Stride for credits and the complete distribution license.
@@ -52,16 +54,11 @@ a{color:#135843} [hidden]{display:none!important}
 #liveSpeed,#liveGrade{font-size:clamp(34px,5vw,64px)}
 #manual{padding:14px;border-color:#dfc99b;background:#fffbf1}
 #manual p{margin:10px 0}
-#steps button{padding:8px 3px;font-size:14px}
 #gate{font-weight:600}#result{color:#743710}
 nav{display:flex;gap:6px}
 button{touch-action:manipulation}
 #manual{background:transparent;border:1px solid #b9cbbf;padding:14px}
 #manual summary{font-size:18px}
-#steps{gap:10px}
-#steps button{font-size:17px;font-weight:700;min-height:64px}
-#steps button:nth-child(-n+2){font-size:clamp(21px,3vw,32px);color:white;background:#165747;min-height:96px}
-#steps button:nth-child(2){background:#d2fa79;color:#163d31}
 #gate{font-size:13px}
 #builder{scroll-margin-top:12px}
 #builder input{font:16px system-ui;padding:11px 6px;width:100%;min-width:0;border:1px solid #becdc4;border-radius:10px}
@@ -80,6 +77,14 @@ button{touch-action:manipulation}
 .dark{background:#101c1a;color:#f1f5f1;color-scheme:dark}
 .dark :is(section,details,button:not(.primary,.stop),select,#hint,#builder input){background:#253a35;color:#eff8ea;border-color:#415d53}
 .dark :is(p,small,.labels,.stats,.stats b,#result){color:#c1d9ce}
+.dark #devices :is(select,button:not(.primary,.stop,#continueSetup),textarea,input:not([type=checkbox])){
+ background:#39554e;color:#f4fff9;box-shadow:inset 0 0 0 1px #638078
+}
+.dark #devices summary{background:#324c45;border-radius:10px;padding:8px 12px}
+.dark #devices summary:hover{background:#405f56}
+.dark #devices button.primary{background:#107359}
+.dark #devices #continueSetup{background:#d2fa79;color:#15342b}
+.dark #devices #targets button:enabled{background:#94401d}
 .dark #warning{background:#573e25}
 @media(max-width:680px){
  .interval{grid-template-columns:18px repeat(3,minmax(0,1fr));gap:6px}
@@ -89,7 +94,6 @@ button{touch-action:manipulation}
  header svg{width:28px}
  .library button{padding:7px}
  #manual{padding:10px}
- #steps button{font-size:14px}
 }
 body{max-width:1260px;padding:0 max(2%,env(safe-area-inset-left),env(safe-area-inset-right)) 16px}
 header{height:clamp(46px,9dvh,76px);margin:0;border:0}
@@ -98,25 +102,41 @@ nav button[aria-pressed=true]{background:#12644e;color:white}
 #run{display:flex;flex-direction:column;gap:clamp(5px,1.5dvh,16px);height:calc(100dvh - clamp(46px,9dvh,76px) - 6px);min-height:255px}
 #strip{display:grid;grid-template-columns:1.15fr repeat(4,1fr);border-radius:18px;padding:clamp(7px,2.8dvh,30px) 0;background:#102e29;color:white}
 #strip>*{display:grid;align-content:center;text-align:center;min-width:0;border-right:1px solid #33524b}
-#strip span,#titles{font-size:clamp(10px,1.45vw,16px);text-transform:uppercase;font-weight:650;letter-spacing:.05em}
+#strip span{font-size:clamp(10px,1.45vw,16px);text-transform:uppercase;font-weight:650;letter-spacing:.05em}
 #strip span{color:#b9d8c9}
 #strip b{font:600 clamp(21px,min(4.5vw,10dvh),62px)/1.12 system-ui;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
 #strip #heart{background:none;color:white;border:0;padding:0}
 #heart span:first-letter{color:#ff917b}
-#run #manual{flex:1;display:flex;flex-direction:column;gap:6px;padding:0;margin:0;border:0;background:none}
-#titles,#run #steps{display:grid;grid-template-columns:1fr 1fr;text-align:center;align-items:center}
-#titles b{font-size:clamp(18px,5.5dvh,44px);letter-spacing:-.02em;margin-left:6px}
-#run #steps{flex:1;grid-template-columns:repeat(4,1fr);gap:1vw;align-items:stretch}
-#run #steps button{font-size:clamp(42px,14dvh,120px);line-height:1;font-weight:500;min-height:54px;background:#dce9e3;color:#144b3e;border-radius:18px;user-select:none;touch-action:manipulation}
-#run #steps button:nth-child(n+3){order:-1}
-#run #steps button:first-child{background:#11644e;color:white}
-#run #steps button:nth-child(2){background:#cbf672;color:#15342b}
-#run #steps button:disabled{opacity:.64}
+#run #manual{flex:1;min-height:min-content;display:flex;flex-direction:column;gap:6px;padding:0;margin:0;border:0;background:none}
+#run #steps{flex:1;min-height:calc(88px + clamp(4px,1vw,12px));display:grid;grid-template-columns:minmax(0,1fr) 11.5% 11.5%;grid-template-rows:repeat(2,minmax(44px,1fr));gap:clamp(4px,1vw,12px)}
+#run #steps button{font-size:clamp(34px,9dvh,74px);line-height:1;font-weight:500;min-height:44px;padding:0;background:#11644e;color:white;border-radius:16px;touch-action:manipulation}
+#run #steps button:nth-child(even){background:#cbf672;color:#15342b}
+#run #steps button:disabled{opacity:.52}
+.control{grid-column:1;display:flex;align-items:center;border-radius:16px;padding:0 1.4%;gap:2%;background:#123b33;color:white;--accent:#8ceaff;user-select:none}
+#speedControl{grid-row:1}
+#run{--incline-bg:#202e36}
+#gradeControl{grid-row:2;background:var(--incline-bg);--accent:#ffada1;--track:#536975}
+#gradeControl .knob{color:#50261f}
+#gradeControl .held{background:#b5e2ff;color:#123651}
+#run #steps button:nth-child(3){background:#195d91;color:white}
+#run #steps button:nth-child(4){background:#91d4ff;color:#0b3456}
+.setting{width:26%;text-align:center;line-height:1.08;font-size:clamp(10px,1.35vw,16px);font-weight:650}
+#steps .setting b{display:block;font-size:clamp(21px,min(4vw,6dvh),46px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.rail{flex:1;position:relative;height:100%;display:flex;align-items:center;--size:clamp(44px,9dvh,82px)}
+.rail:before{content:"";width:100%;height:10px;border-radius:9px;background:linear-gradient(to right,var(--accent) var(--pos),var(--track,#52756c) var(--pos))}
+.knob{position:absolute;left:var(--pos);transform:translateX(calc(-1 * var(--pos)));width:var(--size);height:min(100%,var(--size));border-radius:16px;background:var(--accent);color:#123b33;display:grid;place-items:center;font-weight:900;font-size:21px;cursor:grab;touch-action:none;-webkit-touch-callout:none;box-shadow:0 2px 5px #001b1855}
+.rail[aria-disabled=true]{opacity:.54}
+.rail[aria-disabled=true] .knob{cursor:default}
+.control.selecting{box-shadow:inset 0 0 0 3px var(--accent)}
+.selecting .setting{color:var(--accent)}
+.selecting .knob{cursor:grabbing;background:white}
+.rail .held{position:absolute;right:0;top:0;pointer-events:none;padding:1px 4px;font-size:10px}
 #run #manual p{margin:0;font-size:clamp(12px,1.5vw,16px)}
 #health{font-size:13px;background:#ddf5e6;padding:4px 8px;border-radius:9px;color:#135843;white-space:nowrap}
 #health[data-stale]{background:#ffe5ad}
 #actionRow{min-height:42px}
-#actionRow:has(#result:not(:empty)) #gate{display:none}
+#manual:not(:has(.selecting)) #actionRow:has(#result:not(:empty)) #gate,
+#manual:has(.selecting) #result{display:none}
 #foot{color:#53645f;font-size:13px}
 .dark #foot,.dark #run #result{color:#cde3d5}
 #progress{font-size:clamp(12px,1.7vw,18px)}
@@ -126,7 +146,7 @@ nav button[aria-pressed=true]{background:#12644e;color:white}
 #commands{font:16px monospace;width:100%;padding:12px;margin:10px 0;border-radius:12px}
 #guide{width:100%;margin-top:10px}
 #sensor{margin:12px 0}
-@media(max-height:460px){
+@media(max-height:510px){
  #foot,#run #manual p,#health{font-size:11px}
  #foot button,#actionRow button,#progress button{min-height:30px;padding:4px 8px;font-size:12px}
  #actionRow{min-height:32px}
@@ -136,9 +156,9 @@ nav button[aria-pressed=true]{background:#12644e;color:white}
 }
 @media(max-width:570px){
  #strip{grid-template-columns:repeat(3,1fr);gap:10px 0}
- #strip span,#titles{font-size:10px}
+ #strip span{font-size:10px}
  #run{height:auto}
- #run #steps button{font-size:38px;min-height:96px}
+ #run #steps button{font-size:38px}
  #actionRow,#foot{flex-wrap:wrap}
  header nav button{padding:6px;font-size:12px}
 }
@@ -157,15 +177,15 @@ body{padding-bottom:0}
 .dark #progress .legend{color:#8feacc}.dark #progress em{color:#ffce67}
 .ranges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
 #continueSetup{width:100%;background:#d2fa79;color:#15342b;margin-bottom:12px}
-@media (orientation:landscape) and (max-height:460px){
+@media (orientation:landscape) and (max-height:510px){
  #progress .legend{font-size:10px}#progress button{padding:2px 6px;min-height:24px}
  #progress .row{gap:3px}#progress{font-size:11px}#run #steps button{min-height:48px;font-size:38px}
  #run{gap:3px}
 }
-@media (orientation:landscape) and (max-height:350px){
+@media (orientation:landscape) and (max-height:380px){
  header{height:38px}
  #run{height:calc(100dvh - 41px)}
- #strip{padding:3px 0}
+ #strip{padding:2px 0}#strip b{font-size:24px}#progress #planInfo{line-height:1.1}#progress #unload{min-height:18px;padding:1px 4px}
  #actionRow,#foot button{min-height:26px}
  #run #manual{gap:1px}
  #run #steps button:nth-child(-n+2),#run #steps button{min-height:44px;font-size:34px;padding:2px}
@@ -188,12 +208,20 @@ body{padding-bottom:0}
 #run #heart[data-live] span{color:#ffa99d}
 #run #heart[data-live] b{color:#ffd6cc}
 #devices #history p{padding:8px 0;border-bottom:1px solid #859a8a55}
-#timeline{height:clamp(25px,6dvh,52px)}
-#course .measured{stroke:#8ceaff;stroke-width:2.6;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 1px #003039)}
-#progress .sky{color:#006e9d}.dark #progress .sky{color:#8ceaff}
 #transferTrial{margin:8px 0}
-@media(max-width:700px){#progress .legend:has(#timer:not([hidden]))>span:first-child{display:none}}
-@media(max-height:350px){#timeline{height:20px}}
+#timeline{height:clamp(46px,13dvh,118px)}
+#course .planGrade{stroke-dasharray:7 4}
+#course .measured,#course .inclineTrace{stroke:#8ceaff;stroke-width:2.5;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 1px #003039)}
+#course .inclineTrace{stroke:#ff9c92}
+#progress .sky{color:#006e9d}.dark #progress .sky{color:#8ceaff}
+#progress .coral{color:#ac431e}.dark #progress .coral{color:#ff9c92}
+#progress.manual .planKey,#progress.manual #planInfo,#progress.manual button{display:none}
+@media(max-height:510px){#timeline{height:44px}#run #steps{row-gap:4px;min-height:92px}}
+@media(max-height:380px){#timeline{height:30px}#run #steps{row-gap:3px;min-height:91px}#progress .legend{font-size:10px}}
+@media(max-width:570px){#run #steps{min-height:178px;grid-template-rows:repeat(2,84px)}#progress .row{flex-wrap:wrap}.setting{width:30%}}
+@media(max-width:740px){
+ #progress .legend:has(#timer:not([hidden])) #startWorkout:disabled{display:none}
+}
 </style>
 <header><strong><svg width="37" height="32" viewBox="0 0 37 32" aria-hidden="true"><rect width="37" height="32" rx="10" fill="#11644e"/><path d="M6 21L14 11H21L13 21ZM17 21L25 11H32L24 21Z" fill="#d2fa79"/></svg>Stride</strong><nav><button id="home" aria-pressed="true">Run</button><button id="workouts">Workouts</button><button id="jump">Settings</button></nav></header>
 <p id="storage" role="status"></p>
@@ -206,15 +234,22 @@ body{padding-bottom:0}
 <button id="heart" aria-label="Heart rate in beats per minute. Open devices"><span>♥ Heart · bpm</span><b id="bpm">—</b></button>
 </div>
 <div id="progress" hidden>
-<div class="row"><b id="current"></b><span id="upcoming"></span><button id="unload">Clear</button></div>
-<div id="timeline" role="img" aria-label="Green bars show planned speed, blue shows reported speed, and gold shows planned incline"><div id="course"></div><div id="cursor"></div></div>
-<div class="row legend"><span>▥ Plan · <span class="sky">━ Reported</span> · <em>━ Incline</em></span><span id="remaining"></span><button id="startWorkout" class="primary">Start workout</button><button id="timer" title="Time this guide independently of the treadmill" hidden>Offline timer</button></div>
+<div class="row" id="planInfo"><b id="current"></b><span id="upcoming"></span><button id="unload">Clear</button></div>
+<div id="timeline" role="img" aria-label="Speed above, incline below. Green bars and gold line show the plan. Blue and coral lines show reported speed and incline."><div id="course"></div><div id="cursor"></div></div>
+<div class="row legend"><span><span class="planKey">Plan ▥ Speed · <em>┄ Incline</em> &nbsp; </span>Reported <span class="sky">━ Speed</span> · <span class="coral">━ Incline</span></span><span id="remaining"></span><button id="startWorkout" class="primary">Start workout</button><button id="timer" title="Time this guide independently of the treadmill" hidden>Offline timer</button></div>
 </div>
 <div id="manual">
-<div id="titles"><div>Incline <b>± 0.5%</b> <span class="held" id="gradeHold" hidden>Manual</span></div><div>Speed <b id="liveSpeed">—</b> mph <span class="held" id="speedHold" hidden>Manual</span></div></div>
 <div id="steps">
 <button disabled aria-label="Decrease speed">−</button><button disabled aria-label="Increase speed">+</button>
 <button disabled aria-label="Decrease incline">−</button><button disabled aria-label="Increase incline">+</button>
+<div class="control" id="speedControl">
+<div class="setting"><span id="speedLabel">Speed · mph</span><b id="liveSpeed">—</b></div>
+<div class="rail" id="speedSlider" role="slider" aria-label="Speed in mph" aria-disabled="true" tabindex="-1" style="--pos:0%"><span class="knob">↔</span><span class="held" id="speedHold" hidden>Manual</span></div>
+</div>
+<div class="control" id="gradeControl">
+<div class="setting"><span id="gradeLabel">Incline · %</span><b id="gradeValue">—</b></div>
+<div class="rail" id="gradeSlider" role="slider" aria-label="Incline in percent" aria-disabled="true" tabindex="-1" style="--pos:0%"><span class="knob">↔</span><span class="held" id="gradeHold" hidden>Manual</span></div>
+</div>
 </div>
 <div class="row" id="actionRow">
 <span id="health">Offline</span><p id="gate"></p><p id="result" role="status"></p>
@@ -238,7 +273,9 @@ body{padding-bottom:0}
 <section>
 <h2>Running controls</h2>
 <p>Use the console to start and stop. Adjustments require three steady moving readings. Wait for feedback between changes.</p>
-<p>Tap once for 0.1 mph or 0.5% incline. Tap twice within 350 ms for the amounts below. Changes outside limits are rejected.</p>
+<p>Drag the large handle to preview a target. Release to apply it, or drag back to the original value to cancel. With a keyboard, use arrows then Enter or Escape. Tap a button twice within 350 ms for a double tap. Out-of-range changes are rejected.</p>
+<div class="buttons"><label>Single tap · mph<select id="speedSingle"></select></label>
+<label>Single tap · incline %<select id="gradeSingle"></select></label></div>
 <div class="buttons"><label>Double tap · mph<select id="speedDouble"></select></label>
 <label>Double tap · incline %<select id="gradeDouble"></select></label></div>
 <p>During workouts, adjust one setting at a time in the app or on the console. Wait for steady readings between changes. Each adjustment holds until the plan next changes that setting. Conflicting changes during transmission or verification can end the workout.</p>
@@ -257,7 +294,7 @@ body{padding-bottom:0}
 <h2>Recent live sessions</h2><p>Estimated from consecutive moving readings. Gaps over three seconds are excluded. Up to 30 sessions stored locally.</p>
 <div id="history"></div>
 </details>
-<details id="about"><summary>About Stride · V14 preview</summary>
+<details id="about"><summary>About Stride · V16 preview</summary>
 <p>Independent controller for the NordicTrack T Series 5. No affiliation with NordicTrack or iFIT. Supplied without warranty.</p>
 <p>Based on <a href="https://github.com/neverlva/neverlva.github.io" target="_blank" rel="noopener noreferrer">Valera Lavrov’s original controller (neverlva)</a>, originally under LGPL 2.1. T Series 5 protocol data adapted from <a href="https://github.com/cagnulein/qdomyos-zwift" target="_blank" rel="noopener noreferrer">QZ by Roberto Viola and contributors</a>.</p>
 <p>Modified December 18–19, 2026. New interface, Bluetooth session handling, workout automation and telemetry. Stride is distributed under GNU GPL version 3 using the option in section 3 of LGPL 2.1 for the original controller material.</p>
@@ -1133,7 +1170,7 @@ function mark(i,msg,kind=''){
  rows[i].lastChild.textContent=msg;rows[i].className='row '+kind;
 }
 function hint(msg){$('hint').textContent=msg}
-const header=['Stride preview v14',navigator.userAgent,'Origin scheme '+location.protocol+' • secure context '+isSecureContext,'Expected service '+service,'TX '+tx+' / RX '+rx].join('\n');
+const header=['Stride preview v16',navigator.userAgent,'Origin scheme '+location.protocol+' • secure context '+isSecureContext,'Expected service '+service,'TX '+tx+' / RX '+rx].join('\n');
 // Wire data from QZ's nordictrack_tseries5_treadmill init and noOp branches.
 // https://github.com/cagnulein/qdomyos-zwift/blob/master/src/devices/proformtreadmill/proformtreadmill.cpp
 const setupFrames=[
@@ -1308,6 +1345,117 @@ function reportTest(r,msg){
  record(summary);
 }
 
+// A preview never owns a Bluetooth action. Discard it if its starting conditions change.
+let drag=null;
+const sliders=[
+ {key:'speed',units:10,min:10,index:0,label:'Speed',unit:'mph',readout:'liveSpeed'},
+ {key:'grade',units:2,min:0,index:2,label:'Incline',unit:'%',readout:'gradeValue'}
+];
+function sliderValue(c,a){
+ return Math.round((c.index?a.grade:a.speed/1.609344)*c.units);
+}
+function sliderMax(c){return Math.round(Number($(c.key+'Cap').value)*c.units)}
+function validDrag(d){
+ const s=d.session;
+ return eligible(s)&&!s.action&&s.work===d.work&&s.work?.index===d.step&&
+  (!s.work||s.work.start!=null&&performance.now()<d.deadline)&&
+  s.sample.speed===d.base.speed&&s.sample.grade===d.base.grade&&sliderMax(d.c)===d.max;
+}
+function paintSliders(s){
+ if(drag&&!validDrag(drag))drag=null;
+ const a=s?.sample&&performance.now()-s.sample.at<5000?s.sample:null;
+ const ready=eligible(s)&&!s.action;
+ for(const c of sliders){
+  const rail=$(c.key+'Slider'),max=sliderMax(c),active=drag?.c===c;
+  const value=active?drag.value:a?sliderValue(c,a):c.min;
+  const enabled=ready&&max>c.min&&value>=c.min&&value<=max&&(!drag||active);
+  rail.tabIndex=enabled?0:-1;
+  rail.setAttribute('aria-disabled',String(!enabled));
+  const pos=Math.max(c.min,Math.min(max,value));
+  rail.setAttribute('aria-valuemin',c.min/c.units);
+  rail.setAttribute('aria-valuemax',max/c.units);
+  rail.setAttribute('aria-valuenow',pos/c.units);
+  rail.setAttribute('aria-valuetext',a?(value/c.units).toFixed(1)+' '+c.unit:'Unavailable');
+  rail.style.setProperty('--pos',100*(pos-c.min)/Math.max(1,max-c.min)+'%');
+  $(c.key+'Control').classList.toggle('selecting',active);
+  $(c.key+'Label').textContent=(active?'Target':c.label)+' · '+c.unit;
+  $(c.readout).textContent=a?(value/c.units).toFixed(1):'—';
+ }
+}
+function beginDrag(c,pointer,x){
+ const s=session;
+ if(drag||!eligible(s)||s.action||sliderMax(c)<=c.min)return;
+ const rail=$(c.key+'Slider'),value=sliderValue(c,s.sample),max=sliderMax(c);
+ const span=rail.clientWidth-rail.firstElementChild.offsetWidth;
+ if(span<=0||value<c.min||value>max)return;
+ let deadline=Infinity;
+ if(s.work){
+  const {index,end}=stepAt((performance.now()-s.work.start)/1000);
+  if(index!==s.work.index)return;
+  deadline=s.work.start+end*1000;
+ }
+ drag={c,deadline,session:s,base:s.sample,work:s.work,step:s.work?.index,pointer,x,span,max,start:value,value};
+ refreshControls(s);
+}
+function finishDrag(apply){
+ const d=drag;
+ if(!d)return;
+ drag=null;
+ const s=d.session;
+ if(apply&&validDrag(d)&&d.value!==d.start){
+  const delta=d.value-d.start;
+  const r=targetFor(s.sample,d.c.index+(delta>0?1:0),Math.abs(delta));
+  if(r){
+   s.action={...r,manual:true,program:s.work};
+   if(s.work)s.action.until=nextPlanChange(s.work.index,r.key);
+   queueChange(s,s.action);
+  }else note('Outside limits. Nothing sent.');
+ }
+ refreshControls(session);
+}
+for(const c of sliders){
+ const rail=$(c.key+'Slider'),knob=rail.firstElementChild;
+ knob.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||drag)return;
+  e.preventDefault();
+  beginDrag(c,e.pointerId,e.clientX);
+  if(drag)knob.setPointerCapture(e.pointerId);
+ };
+ knob.onpointermove=e=>{
+  const d=drag;
+  if(d?.c!==c||d.pointer!==e.pointerId)return;
+  d.value=Math.max(c.min,Math.min(d.max,d.start+Math.round((e.clientX-d.x)*(d.max-c.min)/d.span)));
+  paintSliders(session);
+ };
+ knob.onpointerup=e=>{
+  if(drag?.c!==c||drag.pointer!==e.pointerId)return;
+  knob.onpointermove(e);
+  finishDrag(true);
+ };
+ knob.onlostpointercapture=knob.onpointercancel=e=>{
+  if(drag?.c===c&&drag.pointer===e.pointerId)finishDrag(false);
+ };
+ rail.onkeydown=e=>{
+  if(drag&&(drag.c!==c||drag.pointer!==null))return;
+  if(e.key==='Enter'){finishDrag(true);return}
+  const sign=['ArrowRight','ArrowUp'].includes(e.key)?1:['ArrowLeft','ArrowDown'].includes(e.key)?-1:0;
+  if(!sign)return;
+  e.preventDefault();
+  if(!drag)beginDrag(c,null,0);
+  if(!drag)return;
+  drag.value=Math.max(c.min,Math.min(drag.max,drag.value+sign));
+  paintSliders(session);
+ };
+ rail.onblur=()=>{if(drag?.c===c&&drag.pointer===null)finishDrag(false)};
+}
+window.addEventListener('blur',()=>finishDrag(false));
+window.addEventListener('resize',()=>finishDrag(false));
+window.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag(false)});
+function tapTarget(a,i,double){
+ const c=sliders[i<2?0:1];
+ const n=Math.round(Number($(c.key+(double?'Double':'Single')).value)*c.units);
+ return n>0?targetFor(a,i,n):null;
+}
 function refreshControls(s){
  const r=s?.action,now=performance.now();
  if(r){
@@ -1320,7 +1468,8 @@ function refreshControls(s){
  }
  if(s?.work)syncWorkout(s);
  showTest(s);
- const ready=eligible(s),action=s?.action;
+ paintSliders(s);
+ const ready=eligible(s)&&!drag,action=s?.action;
  for(const key of ['speed','grade']){
   const until=s?.work?.hold[key];
   const badge=$(key+'Hold');
@@ -1329,7 +1478,7 @@ function refreshControls(s){
  }
  $('unload').hidden=!!s?.work;
  const canStart=s&&liveReady(s);
- $('startWorkout').disabled=!s?.work&&(!canStart||!!action);
+ $('startWorkout').disabled=!s?.work&&(!canStart||!!action||!!drag);
  $('startWorkout').textContent=s?.work?'Return to manual':
   !s||s.mode!=='live'?'Live connection required':
   s.blocked?'Reconnect required':
@@ -1337,11 +1486,11 @@ function refreshControls(s){
   s.phase==='Setup'?'Setup '+(s.packet||1)+'/'+setupFrames.length:
   !canStart?'Waiting for readings':'Start workout';
  $('setupLink').hidden=!!s?.work||!!action;
- stepButtons.forEach((b,i)=>b.disabled=!ready||(!!action&&!(action.state==='tap'&&i===action.index))||!targetFor(s.sample,i));
+ stepButtons.forEach((b,i)=>b.disabled=!ready||(!!action&&!(action.state==='tap'&&i===action.index))||(!tapTarget(s.sample,i,false)&&!tapTarget(s.sample,i,true)));
  $('setupLink').textContent=s?'Settings':'Connect';
 
- $('gate').textContent=s?.blocked?'Locked after an unconfirmed adjustment.':
-  ready&&s?.work?'Manual settings hold until their next planned change':ready?'Double tap '+$('speedDouble').value+' mph / '+$('gradeDouble').value+'%':
+ $('gate').textContent=drag?(drag.pointer===null?'Enter to apply · Esc to cancel':'Release to apply · drag back to cancel'):s?.blocked?'Locked after an unconfirmed adjustment.':
+  ready&&s?.work?'Manual settings hold until their next planned change':ready?'Drag to set · Double tap '+$('speedDouble').value+' mph / '+$('gradeDouble').value+'%':
   s?.phase==='Waiting for console'?'Open Settings to confirm belt movement':
   s?.phase==='Setup'?'Setting up · '+(s.packet||1)+' of '+setupFrames.length:
   s?.sample?.speed===0?'If physical Start fails, disconnect before starting.':
@@ -1349,15 +1498,15 @@ function refreshControls(s){
 }
 stepButtons.forEach((button,i)=>button.onclick=()=>{
  const s=session;
- if(!eligible(s))return;
+ if(!eligible(s)||drag)return;
  const prev=s.action;
  if(prev&&(prev.state!=='tap'||prev.index!==i))return;
  if(prev&&(!sameBase(s,prev)||performance.now()-prev.started>350)){
   resolveAction(s,'Tap expired. Nothing sent.');refreshControls(s);return;
  }
- const units=i<2?10:2;
- const amount=Number($(i<2?'speedDouble':'gradeDouble').value);
- const r=targetFor(s.sample,i,prev?Math.round(amount*units):1);
+ const target=tapTarget(s.sample,i,!!prev);
+ // A smaller double tap may still fit when the single tap exceeds a limit.
+ const r=target||(!prev&&tapTarget(s.sample,i,true));
  if(!r){
   if(prev)resolveAction(s,'Double tap outside limits. Nothing sent.');
   refreshControls(s);return;
@@ -1369,7 +1518,9 @@ stepButtons.forEach((button,i)=>button.onclick=()=>{
   setTimeout(()=>{
    if(session!==s||s.action!==next)return;
    refreshControls(s);
-   if(s.action===next)queueChange(s,next);
+   if(s.action!==next)return;
+   if(target)queueChange(s,next);
+   else resolveAction(s,'Single tap outside limits. Nothing sent.');
   },350);
  }else queueChange(s,next);
  refreshControls(s);
@@ -1429,7 +1580,6 @@ function showMonitor(s){
  $('health').textContent=!s?'Offline':fresh?'Live':stale?'Data stale':s.phase||'Connecting';
  $('health').toggleAttribute('data-stale',!!stale);
  $('age').textContent=s?.lastRX==null?'—':((now-s.lastRX)/1000).toFixed(1)+' s';
- $('liveSpeed').textContent=fresh?(a.speed/1.609344).toFixed(1):'—';
  $('liveGrade').textContent=fresh?a.grade.toFixed(1):'—';
  $('samples').textContent=(s?.samples||0)+' samples';
  $('capture').disabled=!fresh||!!frozen;
@@ -1444,7 +1594,12 @@ function decode(s,v){
     v.getUint16(4)!==0x022e||v.getUint16(6)!==0x042e||v.getUint16(8)!==0x0202)return;
  const speed=v.getUint16(10,true)/100,grade=v.getInt16(12,true)/100;
  if(speed>22||grade< -10||grade>20){endWorkout(s,'Invalid reading');return}
- if(s.work&&s.sample&&s.lastRX-s.sample.at>=3000)endWorkout(s,'Telemetry gap');
+ if(s.work&&s.sample&&s.lastRX-s.sample.at>=3000)endWorkout(s,'Telemetry gap of '+((s.lastRX-s.sample.at)/1000).toFixed(2)+' s');
+ if(s.interruption){
+  const {index,at}=s.interruption;
+  interruptions[index]+='\nNext valid status after '+Math.round(s.lastRX-at)+' ms: '+speed+' km/h, '+grade+'%';
+  delete s.interruption;
+ }
  if(!s.sample||(speed>0)!==(s.sample.speed>0))record('Reported motion state '+speed+' km/h at '+grade+'%');
  if(s.mode==='live'&&s.phase==='Polling'&&(!s.sample||!!speed!==!!s.sample.speed)){
   hint(speed?'Live readings received. Open Run for controls.':'Belt stationary. If physical Start is unresponsive, disconnect and start the treadmill before reconnecting.');
@@ -1452,6 +1607,7 @@ function decode(s,v){
  trackSession(s);
  s.sample={speed,grade,at:s.lastRX,time:new Date().toISOString()};
  s.history.push(s.sample);s.samples++;verify(s);
+ sampleSession(s);
  if(s.work)syncWorkout(s);
 }
 $('capture').onclick=()=>{
@@ -1527,9 +1683,9 @@ async function runTest(s,command){
   hint('Writes complete. '+(count?'Notifications received.':'No notifications yet.')+' Check for a solid blue LED. A write acknowledgment alone does not confirm an iFIT session. Save the report.');
  }catch(error){if(session===s)finish(s,s.phase+' write '+(s.sent+1)+' failed: '+error)}
 }
-let events=[],packets=[],session=null,count=0;
+let events=[],packets=[],interruptions=[],session=null,count=0;
 function render(){
- const log=$('log');log.textContent=[header,...events,'Direct target checks',...testResults,$('observation').value,'Console comparisons',...comparisons,'Recent packets',...packets].join('\n');log.scrollTop=log.scrollHeight;
+ const log=$('log');log.textContent=[header,...events,'Direct target checks',...testResults,$('observation').value,'Console comparisons',...comparisons,'Workout interruptions',...interruptions,'Recent packets',...packets].join('\n');log.scrollTop=log.scrollHeight;
 }
 function record(msg,buffer=events){
  buffer.push(new Date().toISOString()+' '+msg);
@@ -1537,12 +1693,12 @@ function record(msg,buffer=events){
  if($('report').open)render();
 }
 $('report').ontoggle=render;
-$('clear').onclick=()=>{events=[];packets=[];comparisons=[];testResults.length=0;$('observation').value='';$('saved').textContent='';render()};
+$('clear').onclick=()=>{events=[];packets=[];interruptions=[];if(session)delete session.interruption;comparisons=[];testResults.length=0;$('observation').value='';$('saved').textContent='';render()};
 $('save').onclick=()=>{
  if(session)record('Snapshot '+stats(session));
  render();
  const url=URL.createObjectURL(new Blob([$('log').textContent],{type:'text/plain'}));
- const a=document.createElement('a');a.href=url;a.download='stride-diagnostics-v14.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ const a=document.createElement('a');a.href=url;a.download='stride-diagnostics-v16.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };
 $('testSave').onclick=()=>$('save').click();
 function resetChecks(){
@@ -1570,7 +1726,7 @@ if(!isSecureContext||!bt?.requestDevice){
 }
 function finish(s,message){
  if(session!==s)return;
- endWorkout(s,'Connection ended');
+ endWorkout(s,document.hidden?'Page hidden':'Connection ended');
  $('continueSetup').hidden=true;$('continueSetup').onclick=null;
  if(s.action)resolveAction(s,'Session ended. Check the physical console.');
 
@@ -1734,18 +1890,24 @@ function intervals(){
   return [t.valueAsNumber,p.value===p.dataset.display?Number(p.dataset.mph):speed,g.valueAsNumber];
  });
 }
-function graph(list,node,observed=0){
+function graph(list,node,trace){
  const total=list.reduce((sum,r)=>sum+r[0],0);
- const peak=Math.max(observed,...list.map(r=>r[1])),hill=Math.max(1,...list.map(r=>r[2]));
- node.dataset.peak=peak;
+ const peak=Math.max(trace?.peak||1,...list.map(r=>r[1]));
+ const hill=Math.max(trace?.hill||1,...list.map(r=>r[2]));
+ const offset=trace?40:0;
  let x=0,line='',bars='';
  for(const [seconds,speed,grade] of list){
   const width=1000*seconds/total;
-  bars+='<rect x="'+x+'" width="'+width+'" y="'+(40-36*speed/peak)+'" height="'+(36*speed/peak)+'" fill="#53b59a" stroke="#133731" stroke-width="0.6"/>';
-  line+=(x?'V':'M0 ')+(38-34*grade/hill)+' H'+(x+width)+' ';
+  const top=trace?36-32*speed/peak:40-36*speed/peak;
+  bars+='<rect x="'+x+'" width="'+width+'" y="'+top+'" height="'+(40-top)+'" fill="#53b59a" stroke="#133731" stroke-width="0.6"/>';
+  line+=(x?'V':'M0 ')+(offset+36-32*grade/hill)+' H'+(x+width)+' ';
   x+=width;
  }
- node.innerHTML='<svg aria-hidden="true" viewBox="0 0 1000 40" preserveAspectRatio="none">'+bars+'<path d="'+line+'" stroke="#ffce67" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none"/><path class="measured" fill="none" stroke-linejoin="round"/></svg>';
+ const lanes=trace?'<rect y="40" width="1000" height="40" fill="var(--incline-bg)"/>':'';
+ node.innerHTML='<svg aria-hidden="true" viewBox="0 0 1000 '+(40+offset)+'" preserveAspectRatio="none">'+bars+lanes+
+  '<path class="measured" fill="none" stroke-linejoin="round"/><path class="inclineTrace" fill="none" stroke-linejoin="round"/>'+
+  '<path class="planGrade" d="'+line+'" stroke="#ffce67" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/></svg>';
+ if(trace)Object.assign(trace,{peak,hill});
 }
 function estimate(){
  const list=intervals();
@@ -1816,25 +1978,53 @@ $('editor').onsubmit=e=>{
  $('feedback').textContent=storeLocal('plans',workouts)?'Saved on this browser.':'Saved in this tab only.';
 };
 // Each point is a treadmill notification, not a prediction of belt motion.
+function newTrace(total,fixed=false){
+ return {total,fixed,peak:1,hill:1,points:[],redraw:true};
+}
 function resetTrace(){
- guided.trace=[];
- graph(guided.list,$('course'));
+ guided.trace=newTrace(guided.total,true);
+ drawTrace(guided.trace,guided.list);
+}
+function addPoint(trace,t,a){
+ const speed=a.speed/1.609344;
+ if(t>=trace.total&&!trace.fixed){
+  trace.total=1800*(1+Math.floor(t/1800));
+  trace.redraw=true;
+ }
+ if(speed>trace.peak||a.grade>trace.hill){
+  trace.peak=Math.max(trace.peak,speed);
+  trace.hill=Math.max(trace.hill,a.grade);
+  trace.redraw=true;
+ }
+ trace.points.push([Math.min(t,trace.total),speed,a.grade]);
+ if(trace.points.length>2400)trace.points=trace.points.filter((p,i)=>i%2===0);
+}
+function drawTrace(trace,list){
+ const node=$('course');
+ if(trace.redraw){
+  graph(list,node,trace);
+  trace.redraw=false;
+ }
+ let speed='',grade='';
+ for(const [t,v,g] of trace.points){
+  const x=(speed?'L':'M')+(1000*t/trace.total).toFixed(2)+' ';
+  speed+=x+(36-32*v/trace.peak).toFixed(2);
+  grade+=x+(76-32*g/trace.hill).toFixed(2);
+ }
+ node.querySelector('.measured').setAttribute('d',speed);
+ node.querySelector('.inclineTrace').setAttribute('d',grade);
 }
 function sampleTrace(work,a){
  if(work.lastPoint===a.at||work.start==null)return;
  work.lastPoint=a.at;
- const seconds=Math.max(0,(a.at-work.start)/1000);
- const speed=a.speed/1.609344;
- const points=guided.trace;
- points.push([Math.min(guided.total,seconds),speed]);
- const node=$('course');
- if(speed>Number(node.dataset.peak))graph(guided.list,node,speed);
- // Keep the path bounded even for multi-hour workouts.
- if(points.length>2400)guided.trace=points.filter((p,i)=>i%2===0||i===points.length-1);
- const peak=Number(node.dataset.peak);
- const path=guided.trace.map(([t,v],i)=>
-  (i?'L':'M')+(t*1000/guided.total).toFixed(2)+' '+(40-36*v/peak).toFixed(2)).join(' ');
- node.querySelector('.measured').setAttribute('d',path);
+ addPoint(guided.trace,Math.max(0,(a.at-work.start)/1000),a);
+ drawTrace(guided.trace,guided.list);
+}
+function sampleSession(s){
+ if(s.mode!=='live'||s.phase!=='Polling'||!s.sample.speed)return;
+ const trace=s.trace??=newTrace(1800);
+ addPoint(trace,s.moving||0,s.sample);
+ if(!guided)drawTrace(trace,[]);
 }
 
 function loadRunPlan(name,list){
@@ -1872,11 +2062,11 @@ function saveSession(s){
  storeLocal('history',sessions);displayHistory();
 }
 displayHistory();
-for(const [id,units,max] of [['speedDouble',10,10],['gradeDouble',2,4]]){
+for(const [id,units,initial] of [['speedSingle',10,'0.1'],['gradeSingle',2,'0.5'],['speedDouble',10,'1'],['gradeDouble',2,'1']]){
  const field=$(id);
- for(let n=1;n<=max;n++)field.add(new Option(String(n/units),String(n/units)));
- const saved=readStore(id,'1');
- field.value=[...field.options].some(o=>o.value===saved)?saved:'1';
+ for(let n=1;n<=5*units;n++)field.add(new Option(String(n/units),String(n/units)));
+ const saved=readStore(id,initial);
+ field.value=[...field.options].some(o=>o.value===saved)?saved:initial;
  field.onchange=()=>storeLocal(id,field.value);
 }
 for(const id of ['speedCap','gradeCap']){
@@ -1899,6 +2089,7 @@ for(const id of ['speedCap','gradeCap','theme']){
 document.body.classList.toggle('dark',$('theme').value==='Dark');
 
 function navigate(id){
+ finishDrag(false);
  $('armed').checked=false;
  if(id!=='devices'&&session?.action?.direct&&session.action.state==='queued')cancelPending();
  if(id!=='run'){endWorkout(session,'Left Run screen');cancelPending()}
@@ -1927,13 +2118,40 @@ function planIssue(){
  const [,mph,grade]=guided.list[i];
  return 'Step '+(i+1)+' ('+mph.toFixed(2)+' mph, '+grade+'%) outside limits. Check Settings → Preferences.';
 }
-function liveReady(s){
- return s&&s===session&&s.mode==='live'&&s.phase==='Polling'&&s.device.gatt.connected&&
-  !s.blocked&&!document.hidden&&!$('run').hidden&&s.sample&&performance.now()-s.sample.at<3000;
+function liveIssue(s,now=performance.now()){
+ if(!s||s!==session)return 'Session changed';
+ if(s.mode!=='live'||s.phase!=='Polling')return 'Live polling unavailable';
+ if(!s.device.gatt.connected)return 'Bluetooth disconnected';
+ if(s.blocked)return 'Adjustment unconfirmed';
+ if(document.hidden)return 'Page hidden';
+ if($('run').hidden)return 'Left Run screen';
+ if(!s.sample)return 'No treadmill reading';
+ const age=now-s.sample.at;
+ return age>=3000?'No fresh treadmill reading for '+(age/1000).toFixed(2)+' s':'';
+}
+function liveReady(s){return !liveIssue(s)}
+// Keep interruption evidence separate from the rolling event and packet buffers.
+function captureInterruption(s,reason){
+ const now=performance.now();
+ const age=t=>t==null?'unknown':Math.round(now-t)+' ms';
+ const history=s.history.slice(-6).map(a=>age(a.at)+' ago: '+a.speed+' km/h, '+a.grade+'%');
+ const entry=[
+  new Date().toISOString()+' Step '+(s.work.index+1)+' · '+reason,
+  'Last status '+age(s.sample?.at)+' ago · Last BLE packet '+age(s.lastRX)+' ago · '+s.phase+
+   ' · connected '+!!s.device?.gatt?.connected+' · visible '+!document.hidden+' · Run '+!$('run').hidden,
+  'Action: '+(s.action?s.action.state+' '+s.action.label:'none')+
+   ' · Limits: '+$('speedCap').value+' mph, '+$('gradeCap').value+'%',
+  ...history,...packets.slice(-60)
+ ];
+ interruptions.push(entry.join('\n'));
+ if(interruptions.length>8)interruptions.shift();
+ s.interruption={index:interruptions.length-1,at:now};
 }
 function endWorkout(s,reason){
  if(!s?.work)return;
  const work=s.work;
+ if(!['Manual control','Workout complete'].includes(reason)||s.action?.program)
+  captureInterruption(s,reason);
  s.work=null;
  if(guided)guided.frozen=work.start==null?0:Math.min(guided.total,(performance.now()-work.start)/1000);
  if(s.action?.program){
@@ -1994,7 +2212,8 @@ function syncWorkout(s){
  const w=s?.work;
  if(!w)return;
  const now=performance.now(),a=s.sample;
- if(!liveReady(s)||planIssue())return endWorkout(s,'Workout cancelled · check connection and limits');
+ const issue=liveIssue(s,now)||planIssue();
+ if(issue)return endWorkout(s,'Workout cancelled · '+issue);
  if(w.start==null){
   if(now>w.deadline)return endWorkout(s,'Physical Start timed out');
   if(!a.speed)return;
@@ -2064,14 +2283,22 @@ function updateRun(s,fresh){
  const extra=s?.mode==='live'&&age<3&&last.speed>0?age:0;
  const standalone=guided?.timer!=null&&!s;
  const t=standalone?Math.min(guided.total,guided.timer+(guided.since==null?0:(performance.now()-guided.since)/1000)):(s?.moving||0)+extra;
- $('elapsedTime').textContent=clock(t);
+ const workoutTime=s?.work?(s.work.start==null?0:(performance.now()-s.work.start)/1000):guided?.frozen;
+ $('elapsedTime').textContent=clock(workoutTime??t);
  $('miles').textContent=standalone?'—':(((s?.km||0)+extra*(last?.speed||0)/3600)/1.609344).toFixed(2);
  $('pace').textContent=fresh&&s.sample.speed>0?clock(Math.round(3600*1.609344/s.sample.speed)):'—';
- $('progress').hidden=!guided;
- if(!guided)return;
+ $('progress').hidden=!guided&&!s?.trace;
+ $('progress').classList.toggle('manual',!guided);
+ if(!guided){
+  if(s?.trace){
+   $('cursor').style.left=Math.min(100,100*t/s.trace.total)+'%';
+   $('remaining').textContent='0 – '+s.trace.total/60+' min';
+  }
+  return;
+ }
  const {list,total}=guided;
  const w=s?.work;
- const seconds=Math.floor(standalone?t:w?.start!=null?(performance.now()-w.start)/1000:guided.frozen||0);
+ const seconds=Math.floor(standalone?t:workoutTime??0);
  $('cursor').style.left=Math.min(100,100*seconds/total)+'%';
  $('remaining').textContent=clock(Math.max(0,total-seconds))+' remaining';
  $('timer').hidden=!!s||seconds>=total;
@@ -2082,7 +2309,15 @@ function updateRun(s,fresh){
   'Step '+(index+1)+'/'+list.length+' · '+paceText(speed)+'/mi · '+grade+'%';
  $('upcoming').textContent=w&&w.start==null?'Waiting · '+Math.max(0,Math.ceil((w.deadline-performance.now())/1000))+' s':seconds>=total?'':clock(end-seconds)+' left'+(list[index+1]?' · Next '+paceText(list[index+1][1])+'/mi, '+list[index+1][2]+'%':'');
 }
-$('unload').onclick=()=>{if(session?.work)return;guided=null;updateRun(session,false)};
+$('unload').onclick=()=>{
+ if(session?.work)return;
+ guided=null;
+ if(session?.trace){
+  session.trace.redraw=true;
+  drawTrace(session.trace,[]);
+ }
+ updateRun(session,false);
+};
 $('timer').onclick=()=>{
  if(!guided||session)return;
  delete guided.frozen;resetTrace();

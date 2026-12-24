@@ -1,4 +1,4 @@
-# Stride V14 preview credits and licensing
+# Stride V16 preview credits and licensing
 
 Stride is an independent, modified treadmill controller. It has no affiliation with or endorsement from NordicTrack, iFIT, or the upstream projects.
 
@@ -19,5 +19,9 @@ Modified December 18–19, 2026. Stride replaces the original interface and cont
 Modified December 19, 2026. Added inferred console overrides, configurable double taps and optional extended first-interval transitions.
 
 Modified December 19, 2026. V14 uses direct targets throughout workouts and continues verification across interval boundaries.
+
+Modified December 24, 2026. V15 adds release-to-apply sliders, configurable single and double taps, live session and workout charts, and workout elapsed time.
+
+Modified December 24, 2026. V16 adds blue incline buttons, improves dark Settings contrast and preserves workout interruption details in diagnostic reports.
 
 The complete, editable source and running application are both in [index.html](index.html). There is no build step. Keep the credits, license and modification notices with redistributed copies. Mark subsequent modifications and their dates. Provided without warranty, as detailed in the license.

@@ -2,7 +2,7 @@
 
 A single-file Web Bluetooth console for the **NordicTrack T Series 5**. Plan intervals by pace, follow live treadmill readings, pair a Bluetooth heart rate sensor and adjust speed and incline from a phone, tablet or computer.
 
-**V14 · Local test preview** · [Credits and license](NOTICE.md) · [Publish your own copy](PUBLISH.md)
+**V16 · Local test preview** · [Credits and license](NOTICE.md) · [Publish your own copy](PUBLISH.md)
 
 ## Before using Stride
 
@@ -37,15 +37,19 @@ Create, save, import or export a plan under **Workouts**. The visual editor take
 
 Apply text edits before saving. Speed and incline carry forward until changed. Rehearse offline first. A plan can exceed live limits even if it is valid in the editor. Higher limits are optional and can be remembered in **Settings → Preferences**.
 
-**Load on Run** previews the plan. **Start workout** enables automatic adjustments. **Return to manual** cancels automation. Single taps change speed by 0.1 mph or incline by 0.5 percentage points. Two taps within 350 ms default to 1 mph or 1 percentage point. Customize each under **Settings → Running controls**. The defaults can exceed the initial caps. An out-of-range double tap sends nothing.
+**Load on Run** previews the plan. **Start workout** enables automatic adjustments. **Return to manual** cancels automation. **Elapsed** starts at zero for a live workout and holds the final time until you clear or restart the plan. Distance and saved history cover the entire moving session.
+
+Speed controls use green and blue. The incline slider matches the chart’s blue-gray background and uses a coral handle with dark and light blue buttons. Drag a slider handle to preview the target and release to apply it. Drag back to the initial value to cancel. Tapping the track sends nothing. Keyboard users can focus a slider, use arrow keys to preview a change, then press Enter to apply or Escape to cancel. Sliders require steady telemetry and a reading inside the configured range.
+
+By default, single taps change speed by 0.1 mph or incline by 0.5 percentage points. Two taps within 350 ms default to 1 mph or 1 percentage point. Customize all four amounts under **Settings → Running controls**, up to 5 mph or 5 percentage points. The speed and incline caps still apply. An out-of-range tap sends nothing.
 
 During a workout, adjust one setting at a time using Stride or the physical console. Wait until the previous adjustment is confirmed. Stride infers console changes from three steady readings and holds that setting until its next planned change. The clock continues. Simultaneous changes, changes outside limits, unstable readings or conflicts with a sent command can cancel automation.
 
-The chart shows planned speed in green, reported speed in blue and planned incline in gold. Reported speed can lead physical belt motion. Pace and distance are estimates.
+The top chart shows planned speed as green bars and reported speed in blue. The lower chart shows planned incline in dashed gold and reported incline in coral. Without a plan, both traces cover the current session and the horizontal scale expands by 30 minutes at a time. Reported speed can lead physical belt motion. Pace and distance are estimates.
 
 ## Scope and limitations
 
-V14 sends one direct request per changed setting in every interval, within the configured caps. When both change, speed decreases or incline reductions come before increases. Stride verifies two matching readings and waits for steady telemetry before sending the next target. Verification can continue into the next interval. Short intervals may finish before both targets are reached.
+Stride sends one direct request per changed setting in every interval, within the configured caps. When both change, speed decreases or incline reductions come before increases. Stride verifies two matching readings and waits for steady telemetry before sending the next target. Verification can continue into the next interval. Short intervals may finish before both targets are reached.
 
 On one T Series 5, automatic tests covered 1 ↔ 2 and 1 ↔ 2.5 mph on flat, and 0 ↔ 3% and 0 ↔ 4% at 1 mph. Larger changes, other combinations, machines and firmware remain unverified. Review the entire plan before starting.
 
@@ -53,6 +57,6 @@ A lost connection, stale telemetry or unexpected readings can cancel automation.
 
 ## Privacy and source
 
-No backend, analytics, external scripts or installation. Workouts, preferences and recent sessions use browser-local storage where available. Export plans before switching browsers, moving files or changing site addresses. Local file and hosted storage may differ. Diagnostic reports can contain device names, browser information and raw data. Review them before sharing.
+No backend, analytics, external scripts or installation. Workouts, preferences and recent sessions use browser-local storage where available. Export plans before switching browsers, moving files or changing site addresses. Local file and hosted storage may differ. After an unexpected workout cancellation, save a report before clearing the log or reloading. The **Workout interruptions** section keeps up to eight snapshots with the reason, recent readings, preceding Bluetooth packets and the next valid reading if received. Diagnostic reports can contain device names, browser information and raw data. Review them before sharing.
 
 Based on [Valera Lavrov’s original controller](https://github.com/neverlva/neverlva.github.io) with protocol data from [QZ](https://github.com/cagnulein/qdomyos-zwift). See [NOTICE.md](NOTICE.md) and [GPL version 3](LICENSE). Independent software, supplied without warranty.
