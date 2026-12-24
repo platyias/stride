@@ -2,7 +2,7 @@
 
 A single-file Web Bluetooth console for the **NordicTrack T Series 5**. Plan intervals by pace, follow live treadmill readings, pair a Bluetooth heart rate sensor and adjust speed and incline from a phone, tablet or computer.
 
-**V16 · Local test preview** · [Credits and license](NOTICE.md) · [Publish your own copy](PUBLISH.md)
+**V17 · Local test preview** · [Credits and license](NOTICE.md) · [Publish your own copy](PUBLISH.md)
 
 ## Before using Stride
 
@@ -38,6 +38,8 @@ Create, save, import or export a plan under **Workouts**. The visual editor take
 Apply text edits before saving. Speed and incline carry forward until changed. Rehearse offline first. A plan can exceed live limits even if it is valid in the editor. Higher limits are optional and can be remembered in **Settings → Preferences**.
 
 **Load on Run** previews the plan. **Start workout** enables automatic adjustments. **Return to manual** cancels automation. **Elapsed** starts at zero for a live workout and holds the final time until you clear or restart the plan. Distance and saved history cover the entire moving session.
+
+Choose **Settings → Preferences & session history → Run screen metric** to switch between meters climbed (default) and estimated calories. Both cover the full moving session. Uphill belt travel adds elevation. Flat and downhill travel add none. Calories use the [ACSM treadmill equations](https://cdn.lifehacker.ru/wp-content/uploads/2023/04/9780781769037_1683122096.pdf#page=182), switching from walking to running at 5 mph, with downhill treated as flat. The estimate includes resting energy during movement and may differ from the console. Adjust the default 70 kg in kg or lb. Weight and metric preferences stay in browser storage.
 
 Speed controls use green and blue. The incline slider matches the chart’s blue-gray background and uses a coral handle with dark and light blue buttons. Drag a slider handle to preview the target and release to apply it. Drag back to the initial value to cancel. Tapping the track sends nothing. Keyboard users can focus a slider, use arrow keys to preview a change, then press Enter to apply or Escape to cancel. Sliders require steady telemetry and a reading inside the configured range.
 

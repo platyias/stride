@@ -1,11 +1,12 @@
 <!doctype html>
 <!--
-Stride V16 preview · SPDX-License-Identifier: GPL-3.0-only · No warranty.
+Stride V17 preview · SPDX-License-Identifier: GPL-3.0-only · No warranty.
 Modified December 18–19, 2026. Reworked UI, BLE sessions, telemetry and workouts.
 Modified December 19, 2026. Console overrides, initial targets and double taps.
 Modified December 19, 2026. Direct workout targets across all intervals.
 Modified December 24, 2026. Sliders, configurable taps, live charts and workout elapsed time.
 Modified December 24, 2026. Blue incline controls, dark Settings contrast and workout interruption details.
+Modified December 24, 2026. Selectable elevation gain and estimated calories.
 Original controller by Valera Lavrov (neverlva), https://github.com/neverlva/neverlva.github.io
 T Series 5 protocol data adapted from Roberto Viola and QZ contributors, https://github.com/cagnulein/qdomyos-zwift
 See Settings > About Stride for credits and the complete distribution license.
@@ -51,7 +52,7 @@ a{color:#135843} [hidden]{display:none!important}
 #health[data-stale]{background:#ffe4b8}
 #awake{accent-color:#11644e;width:18px;height:18px}
 #mode{font-size:14px;padding-inline:6px}
-#liveSpeed,#liveGrade{font-size:clamp(34px,5vw,64px)}
+#bodyWeight{width:100%;margin:7px 0 15px;min-height:46px;padding:10px 12px;border:1px solid #a8bcb2;border-radius:12px;font:600 16px system-ui}
 #manual{padding:14px;border-color:#dfc99b;background:#fffbf1}
 #manual p{margin:10px 0}
 #gate{font-weight:600}#result{color:#743710}
@@ -230,7 +231,7 @@ body{padding-bottom:0}
 <div><span>Elapsed</span><b id="elapsedTime">00:00</b></div>
 <div><span>Distance · mi</span><b id="miles">0.00</b></div>
 <div><span>Pace · min/mi</span><b id="pace">—</b></div>
-<div><span>Incline · %</span><b id="liveGrade">—</b></div>
+<div><span id="metricLabel">Climbed · m</span><b id="metricValue">0.0</b></div>
 <button id="heart" aria-label="Heart rate in beats per minute. Open devices"><span>♥ Heart · bpm</span><b id="bpm">—</b></button>
 </div>
 <div id="progress" hidden>
@@ -290,11 +291,17 @@ body{padding-bottom:0}
 <label>Incline cap · %<select id="gradeCap"><option>0</option><option>0.5</option><option>1</option><option selected>1.5</option></select></label></div>
 <p>Each workout target requires two matching readings. Reported speed may lead belt motion.</p>
 <label class="consent"><input id="remember" type="checkbox" autocomplete="off"> Remember higher limits on this browser</label>
+<label>Run screen metric<select id="runMetric"><option value="climb">Elevation gain (meters)</option><option value="calories">Estimated calories (kcal)</option></select></label>
+<div id="calorieSettings" hidden>
+<div class="buttons"><label>Body weight<input id="bodyWeight" type="number" inputmode="decimal" step="any" min="0.1" required></label>
+<label>Unit<select id="weightUnit"><option>kg</option><option>lb</option></select></label></div>
+<p>Estimates use reported speed, incline and your weight. The starting value is 70 kg. Your changes are saved in this browser and apply to the whole session.</p>
+</div>
 <label>Display theme<select id="theme"><option>Light</option><option>Dark</option></select></label>
 <h2>Recent live sessions</h2><p>Estimated from consecutive moving readings. Gaps over three seconds are excluded. Up to 30 sessions stored locally.</p>
 <div id="history"></div>
 </details>
-<details id="about"><summary>About Stride · V16 preview</summary>
+<details id="about"><summary>About Stride · V17 preview</summary>
 <p>Independent controller for the NordicTrack T Series 5. No affiliation with NordicTrack or iFIT. Supplied without warranty.</p>
 <p>Based on <a href="https://github.com/neverlva/neverlva.github.io" target="_blank" rel="noopener noreferrer">Valera Lavrov’s original controller (neverlva)</a>, originally under LGPL 2.1. T Series 5 protocol data adapted from <a href="https://github.com/cagnulein/qdomyos-zwift" target="_blank" rel="noopener noreferrer">QZ by Roberto Viola and contributors</a>.</p>
 <p>Modified December 18–19, 2026. New interface, Bluetooth session handling, workout automation and telemetry. Stride is distributed under GNU GPL version 3 using the option in section 3 of LGPL 2.1 for the original controller material.</p>
@@ -1170,7 +1177,7 @@ function mark(i,msg,kind=''){
  rows[i].lastChild.textContent=msg;rows[i].className='row '+kind;
 }
 function hint(msg){$('hint').textContent=msg}
-const header=['Stride preview v16',navigator.userAgent,'Origin scheme '+location.protocol+' • secure context '+isSecureContext,'Expected service '+service,'TX '+tx+' / RX '+rx].join('\n');
+const header=['Stride preview v17',navigator.userAgent,'Origin scheme '+location.protocol+' • secure context '+isSecureContext,'Expected service '+service,'TX '+tx+' / RX '+rx].join('\n');
 // Wire data from QZ's nordictrack_tseries5_treadmill init and noOp branches.
 // https://github.com/cagnulein/qdomyos-zwift/blob/master/src/devices/proformtreadmill/proformtreadmill.cpp
 const setupFrames=[
@@ -1580,7 +1587,6 @@ function showMonitor(s){
  $('health').textContent=!s?'Offline':fresh?'Live':stale?'Data stale':s.phase||'Connecting';
  $('health').toggleAttribute('data-stale',!!stale);
  $('age').textContent=s?.lastRX==null?'—':((now-s.lastRX)/1000).toFixed(1)+' s';
- $('liveGrade').textContent=fresh?a.grade.toFixed(1):'—';
  $('samples').textContent=(s?.samples||0)+' samples';
  $('capture').disabled=!fresh||!!frozen;
  updateRun(s,fresh);
@@ -1698,7 +1704,7 @@ $('save').onclick=()=>{
  if(session)record('Snapshot '+stats(session));
  render();
  const url=URL.createObjectURL(new Blob([$('log').textContent],{type:'text/plain'}));
- const a=document.createElement('a');a.href=url;a.download='stride-diagnostics-v16.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ const a=document.createElement('a');a.href=url;a.download='stride-diagnostics-v17.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };
 $('testSave').onclick=()=>$('save').click();
 function resetChecks(){
@@ -2047,13 +2053,26 @@ function displayHistory(){
   $('history').append(line);
  }
 }
+// ACSM walking and running equations, speed in meters/min and grade as a fraction.
+// Accumulate per kg so switching the display or weight never discards earlier movement.
+function energyRate(speed,grade){
+ const v=speed*1000/60;
+ const oxygen=speed>=5*1.609344?3.5+v*(0.2+0.9*grade):3.5+v*(0.1+1.8*grade);
+ return oxygen*4.9/1000/60;
+}
 function trackSession(s){
  const prior=s.sample;
 
  if(!prior||s.mode!=='live'||prior.speed<=0)return;
  const dt=(s.lastRX-prior.at)/1000;
  if(dt>0&&dt<=3){
-  s.moving=(s.moving||0)+dt;s.km=(s.km||0)+prior.speed*dt/3600;
+  const km=prior.speed*dt/3600;
+  const grade=Math.max(0,prior.grade)/100;
+  s.moving=(s.moving||0)+dt;
+  s.km=(s.km||0)+km;
+  // Belt travel is the hypotenuse. Percent grade is rise divided by horizontal run.
+  s.climb=(s.climb||0)+km*1000*grade/Math.hypot(1,grade);
+  s.kcalPerKg=(s.kcalPerKg||0)+energyRate(prior.speed,grade)*dt;
  }
 }
 function saveSession(s){
@@ -2062,6 +2081,33 @@ function saveSession(s){
  storeLocal('history',sessions);displayHistory();
 }
 displayHistory();
+const metric=$('runMetric'),weight=$('bodyWeight'),unit=$('weightUnit');
+const savedKg=readStore('weightKg',70);
+let weightKg=Number.isFinite(savedKg)&&savedKg>0&&savedKg<=1000?savedKg:70;
+function kgPerUnit(){return unit.value==='lb'?0.45359237:1}
+function showWeight(){weight.value=Number((weightKg/kgPerUnit()).toFixed(1))}
+function showMetric(s){
+ const calories=metric.value==='calories';
+ const climbed=s?.climb||0;
+ $('metricLabel').textContent=calories?'Est. kcal':'Climbed · m';
+ $('metricValue').textContent=calories?Math.round((s?.kcalPerKg||0)*weightKg):climbed.toFixed(climbed<1000?1:0);
+}
+function selectMetric(){
+ $('calorieSettings').hidden=metric.value!=='calories';
+ showMetric(session);
+}
+unit.value=readStore('weightUnit','kg')==='lb'?'lb':'kg';
+metric.value=readStore('runMetric','climb')==='calories'?'calories':'climb';
+showWeight();selectMetric();
+metric.onchange=()=>{storeLocal('runMetric',metric.value);selectMetric()};
+unit.onchange=()=>{storeLocal('weightUnit',unit.value);showWeight()};
+weight.onchange=()=>{
+ const kg=weight.valueAsNumber*kgPerUnit();
+ if(weight.validity.valid&&kg>=0.1&&kg<=1000){
+  weightKg=kg;storeLocal('weightKg',kg);showMetric(session);
+ }
+ showWeight();
+};
 for(const [id,units,initial] of [['speedSingle',10,'0.1'],['gradeSingle',2,'0.5'],['speedDouble',10,'1'],['gradeDouble',2,'1']]){
  const field=$(id);
  for(let n=1;n<=5*units;n++)field.add(new Option(String(n/units),String(n/units)));
@@ -2285,6 +2331,7 @@ function updateRun(s,fresh){
  const t=standalone?Math.min(guided.total,guided.timer+(guided.since==null?0:(performance.now()-guided.since)/1000)):(s?.moving||0)+extra;
  const workoutTime=s?.work?(s.work.start==null?0:(performance.now()-s.work.start)/1000):guided?.frozen;
  $('elapsedTime').textContent=clock(workoutTime??t);
+ showMetric(s);
  $('miles').textContent=standalone?'—':(((s?.km||0)+extra*(last?.speed||0)/3600)/1.609344).toFixed(2);
  $('pace').textContent=fresh&&s.sample.speed>0?clock(Math.round(3600*1.609344/s.sample.speed)):'—';
  $('progress').hidden=!guided&&!s?.trace;
